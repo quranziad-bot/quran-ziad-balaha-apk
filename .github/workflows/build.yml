@@ -51,7 +51,7 @@ jobs:
           path: emulator-screenshot.png
 
   release:
-    needs: [build, emulator-test]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write

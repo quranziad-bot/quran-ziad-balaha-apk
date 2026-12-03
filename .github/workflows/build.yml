@@ -26,6 +26,8 @@ jobs:
   emulator-test:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -38,22 +40,39 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install quran-ziad-balaha.apk
-            adb shell am start -n com.quranziad.balaha/.MainActivity || true
-            sleep 30
-            adb exec-out screencap -p > emulator-screenshot.png
-            echo "== pidof =="
-            adb shell pidof com.quranziad.balaha || echo "pidof empty"
-            echo "== focus =="
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-            echo "== logcat =="
-            adb logcat -d -t 300 | grep -iE "chromium|quranziad|AndroidRuntime|FATAL" | tail -30 || true
-            ls -la emulator-screenshot.png
+            pwd
+            ls -la
+            adb devices
+            adb install -r quran-ziad-balaha.apk 2>&1 | tee install.log
+            echo "install exit: ${PIPESTATUS[0]}" | tee -a install.log
+            adb shell am start -n com.quranziad.balaha/.MainActivity 2>&1 | tee launch.log || true
+            sleep 25
+            adb exec-out screencap -p > emulator-screenshot.png || true
+            adb logcat -d > logcat.txt 2>&1 || true
+            echo "== pidof ==" | tee pidof.log
+            adb shell pidof com.quranziad.balaha | tee -a pidof.log || true
+            echo "== focus ==" | tee -a pidof.log
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a pidof.log || true
+            ls -la
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-screenshot
-          path: emulator-screenshot.png
+          name: emulator-diagnostics
+          path: |
+            install.log
+            launch.log
+            logcat.txt
+            pidof.log
+            emulator-screenshot.png
+      - name: Publish diagnostics to release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for f in install.log launch.log logcat.txt pidof.log; do
+            test -f "$f" && gh release upload v1.0 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true
+          done
+          test -s emulator-screenshot.png && gh release upload v1.0 emulator-screenshot.png -R quranziad-bot/quran-ziad-balaha-apk --clobber || true
 
   release:
     needs: build
@@ -68,4 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk             --title "QURAN ZIAD BALAHA v1.0"             --notes "Android app (APK) - QURAN ZIAD BALAHA" ||           gh release upload v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
+          gh release create v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk \
+            --title "QURAN ZIAD BALAHA v1.0" \
+            --notes "Android app (APK) - QURAN ZIAD BALAHA" || \
+          gh release upload v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber

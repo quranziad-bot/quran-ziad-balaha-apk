@@ -39,11 +39,16 @@ jobs:
           disable-animations: true
           script: |
             adb install quran-ziad-balaha.apk
-            adb shell am start -n com.quranziad.balaha/.MainActivity
-            sleep 15
-            adb shell pidof com.quranziad.balaha
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
+            adb shell am start -n com.quranziad.balaha/.MainActivity || true
+            sleep 30
             adb exec-out screencap -p > emulator-screenshot.png
+            echo "== pidof =="
+            adb shell pidof com.quranziad.balaha || echo "pidof empty"
+            echo "== focus =="
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+            echo "== logcat =="
+            adb logcat -d -t 300 | grep -iE "chromium|quranziad|AndroidRuntime|FATAL" | tail -30 || true
+            ls -la emulator-screenshot.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

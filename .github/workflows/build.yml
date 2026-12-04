@@ -16,6 +16,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Install new launcher icons (v1.1)
+        run: |
+          set -e
+          BASE=https://quranziad.neocities.org/apk-icons
+          RES=app/src/main/res
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p $RES/mipmap-$d
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground ic_launcher_background; do
+              curl -fsSL "$BASE/${d}_${n}.png" -o "$RES/mipmap-$d/$n.png"
+            done
+          done
+          mkdir -p $RES/mipmap-anydpi-v26
+          for n in ic_launcher ic_launcher_round; do
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@mipmap/ic_launcher_background"/>' '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>' '</adaptive-icon>' > $RES/mipmap-anydpi-v26/$n.xml
+          done
+          sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"#' app/src/main/AndroidManifest.xml
+          sed -i 's/versionCode 1/versionCode 2/; s/versionName "1.0"/versionName "1.1"/' app/build.gradle
+          grep -n "roundIcon" app/src/main/AndroidManifest.xml
+          grep -n "version" app/build.gradle
       - run: gradle assembleDebug --no-daemon
       - run: cp app/build/outputs/apk/debug/app-debug.apk quran-ziad-balaha.apk
       - uses: actions/upload-artifact@v4
@@ -60,6 +79,17 @@ jobs:
             adb shell pidof com.quranziad.balaha | tee -a pidof.log || true
             echo "== focus ==" | tee -a pidof.log
             adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a pidof.log || true
+            adb shell input keyevent KEYCODE_HOME
+            sleep 4
+            adb exec-out screencap -p > home.png || true
+            adb shell input swipe 160 560 160 120 300
+            sleep 3
+            adb exec-out screencap -p > drawer1.png || true
+            adb shell input text QURAN
+            sleep 3
+            adb exec-out screencap -p > drawer2.png || true
+            adb shell uiautomator dump /sdcard/ui.xml || true
+            adb shell cat /sdcard/ui.xml > ui.xml || true
             ls -la
       - uses: actions/upload-artifact@v4
         if: always()
@@ -71,18 +101,14 @@ jobs:
             logcat.txt
             pidof.log
             emulator-screenshot.png
-      - name: Publish diagnostics to release
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for f in install.log launch.log logcat.txt pidof.log; do
-            test -f "$f" && gh release upload v1.0 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true
-          done
-          test -s emulator-screenshot.png && gh release upload v1.0 emulator-screenshot.png -R quranziad-bot/quran-ziad-balaha-apk --clobber || true
+            home.png
+            drawer1.png
+            drawer2.png
+            ui.xml
 
   release:
-    needs: build
+    needs: [build, emulator-test]
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -90,11 +116,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: quran-ziad-balaha-apk
-      - name: Create GitHub Release with APK
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: emulator-diagnostics
+          path: diag
+      - name: Create GitHub Release v1.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk \
-            --title "QURAN ZIAD BALAHA v1.0" \
-            --notes "Android app (APK) - QURAN ZIAD BALAHA" || \
-          gh release upload v1.0 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
+          gh release create v1.1 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --title "QURAN ZIAD BALAHA v1.1" --notes "v1.1: new icon" || gh release upload v1.1 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
+          for f in diag/*; do test -f "$f" && gh release upload v1.1 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true; done

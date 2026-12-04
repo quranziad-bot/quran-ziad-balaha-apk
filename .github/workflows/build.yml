@@ -16,6 +16,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch current app template
+        run: |
+          set -e
+          curl -fsSL https://quranziad.neocities.org/apk-assets/template -o app/src/main/assets/index.html
+          grep -c "h - 34" app/src/main/assets/index.html
+          ls -la app/src/main/assets/index.html
       - name: Install new launcher icons (v1.2)
         run: |
           set -e

@@ -38,7 +38,7 @@ jobs:
             printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@mipmap/ic_launcher_background"/>' '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>' '</adaptive-icon>' > $RES/mipmap-anydpi-v26/$n.xml
           done
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"#' app/src/main/AndroidManifest.xml
-          sed -i 's/versionCode 1/versionCode 5/; s/versionName "1.0"/versionName "1.4"/' app/build.gradle
+          sed -i 's/versionCode 1/versionCode 6/; s/versionName "1.0"/versionName "1.5"/' app/build.gradle
           grep -n "roundIcon" app/src/main/AndroidManifest.xml
           grep -n "version" app/build.gradle
       - run: gradle assembleDebug --no-daemon
@@ -127,9 +127,9 @@ jobs:
         with:
           name: emulator-diagnostics
           path: diag
-      - name: Create GitHub Release v1.4
+      - name: Create GitHub Release v1.5
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.4 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --title "QURAN ZIAD BALAHA v1.4" --notes "v1.4: rebuilt neon (real silhouette, per-word neon colors, square) and night footage styles (real night scenes, rosette ayah marker, landscape)" || gh release upload v1.4 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
-          for f in diag/*; do test -f "$f" && gh release upload v1.4 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true; done
+          gh release create v1.5 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --title "QURAN ZIAD BALAHA v1.5" --notes "v1.5: night footage layout fix - ayah text and rosette lifted clear of the watermark" || gh release upload v1.5 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
+          for f in diag/*; do test -f "$f" && gh release upload v1.5 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true; done

@@ -24,11 +24,22 @@ jobs:
           unzip -o apk-icons/icons.zip -d app/src/main/res
           ls app/src/main/res
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"#' app/src/main/AndroidManifest.xml
-          sed -i 's/versionCode 1/versionCode 7/; s/versionName "1.0"/versionName "1.6"/' app/build.gradle
           grep -n "roundIcon" app/src/main/AndroidManifest.xml
           grep -n "version" app/build.gradle
-      - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk quran-ziad-balaha.apk
+      - name: Decode release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ls -la "$RUNNER_TEMP/release.jks"
+      - run: gradle assembleRelease --no-daemon
+        env:
+          KS_FILE: ${{ runner.temp }}/release.jks
+          KS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - run: cp app/build/outputs/apk/release/app-release.apk quran-ziad-balaha.apk
       - uses: actions/upload-artifact@v4
         with:
           name: quran-ziad-balaha-apk

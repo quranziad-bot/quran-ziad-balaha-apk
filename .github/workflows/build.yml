@@ -1,7 +1,6 @@
 name: build-apk
 
 on:
-  push:
   workflow_dispatch:
 
 jobs:
@@ -16,29 +15,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Fetch current app template
+      - name: Bundle bundled app and launcher icons (v1.6)
         run: |
           set -e
-          curl -fsSL https://quranziad.neocities.org/apk-assets/template -o app/src/main/assets/index.html
-          grep -c "h - 34" app/src/main/assets/index.html
+          test -s app/src/main/assets/index.html
           ls -la app/src/main/assets/index.html
-      - name: Install new launcher icons (v1.2)
-        run: |
-          set -e
-          BASE=https://quranziad.neocities.org/apk-icons
-          RES=app/src/main/res
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p $RES/mipmap-$d
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground ic_launcher_background; do
-              curl -fsSL "$BASE/${d}_${n}.png" -o "$RES/mipmap-$d/$n.png"
-            done
-          done
-          mkdir -p $RES/mipmap-anydpi-v26
-          for n in ic_launcher ic_launcher_round; do
-            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@mipmap/ic_launcher_background"/>' '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>' '</adaptive-icon>' > $RES/mipmap-anydpi-v26/$n.xml
-          done
+          grep -c 'Hls.isSupported' app/src/main/assets/index.html
+          unzip -o apk-icons/icons.zip -d app/src/main/res
+          ls app/src/main/res
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"#' app/src/main/AndroidManifest.xml
-          sed -i 's/versionCode 1/versionCode 6/; s/versionName "1.0"/versionName "1.5"/' app/build.gradle
+          sed -i 's/versionCode 1/versionCode 7/; s/versionName "1.0"/versionName "1.6"/' app/build.gradle
           grep -n "roundIcon" app/src/main/AndroidManifest.xml
           grep -n "version" app/build.gradle
       - run: gradle assembleDebug --no-daemon
@@ -78,7 +64,7 @@ jobs:
             adb install -r quran-ziad-balaha.apk 2>&1 | tee install.log
             echo "install exit: ${PIPESTATUS[0]}" | tee -a install.log
             adb shell am start -n com.quranziad.balaha/.MainActivity 2>&1 | tee launch.log || true
-            sleep 25
+            sleep 30
             adb exec-out screencap -p > emulator-screenshot.png || true
             adb logcat -d > logcat.txt 2>&1 || true
             echo "== pidof ==" | tee pidof.log
@@ -127,9 +113,9 @@ jobs:
         with:
           name: emulator-diagnostics
           path: diag
-      - name: Create GitHub Release v1.5
+      - name: Create GitHub Release v1.6
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.5 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --title "QURAN ZIAD BALAHA v1.5" --notes "v1.5: night footage layout fix - ayah text and rosette lifted clear of the watermark" || gh release upload v1.5 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
-          for f in diag/*; do test -f "$f" && gh release upload v1.5 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true; done
+          gh release create v1.6 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --title "QURAN ZIAD BALAHA v1.6" --notes "v1.6: new design + new logo from the live app (radio, Qibla, adhkar, saved verses, zakat, Quran search), new launcher icon." || gh release upload v1.6 quran-ziad-balaha.apk -R quranziad-bot/quran-ziad-balaha-apk --clobber
+          for f in diag/*; do test -f "$f" && gh release upload v1.6 "$f" -R quranziad-bot/quran-ziad-balaha-apk --clobber || true; done
